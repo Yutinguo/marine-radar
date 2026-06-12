@@ -49,18 +49,19 @@ export default function MapView({ summary }: Props) {
     const unit = layer === 'sst' ? '°C' : 'mg/m³'
     const title = layer === 'sst' ? '海表温度 SST' : '叶绿素浓度 Chl-a'
 
-    // 构建热力图数据
-    const heatmapData: [number, number, number][] = []
+    // 构建 scatter 网格热力图数据（经纬度值轴不能用 heatmap 类型，用 scatter + visualMap 代替）
+    const gridPoints: [number, number, number][] = []
     for (let i = 0; i < lats.length; i++) {
       for (let j = 0; j < lons.length; j++) {
-        heatmapData.push([lons[j], lats[i], values[i][j]])
+        gridPoints.push([lons[j], lats[i], values[i][j]])
       }
     }
 
-    // 构建散点数据（养殖区点位）
-    const siteScatter = (summary?.sst?.sites || []).map((site) => ({
+    // 养殖区点位 — 从各自数据源取 sites
+    const layerSites = (layer === 'sst' ? sstData?.sites : chlData?.sites) || []
+    const siteScatter = layerSites.map((site: any) => ({
       name: site.name,
-      value: [site.lon, site.lat, site.sst || 0],
+      value: [site.lon, site.lat, site.sst || site.chl || 0],
     }))
 
     const option: echarts.EChartsOption = {
@@ -76,9 +77,6 @@ export default function MapView({ summary }: Props) {
       tooltip: {
         trigger: 'item',
         formatter: (params: any) => {
-          if (params.componentSubType === 'scatter') {
-            return `${params.name}<br/>经度: ${params.value[0]}°E<br/>纬度: ${params.value[1]}°N<br/>${title}: ${params.value[2]} ${unit}`
-          }
           return `经度: ${params.value[0]}°E<br/>纬度: ${params.value[1]}°N<br/>${title}: ${params.value[2]} ${unit}`
         },
       },
@@ -123,14 +121,12 @@ export default function MapView({ summary }: Props) {
       series: [
         {
           name: title,
-          type: 'heatmap',
-          data: heatmapData,
-          label: { show: false },
-          emphasis: {
-            itemStyle: {
-              shadowBlur: 10,
-              shadowColor: 'rgba(0, 0, 0, 0.5)',
-            },
+          type: 'scatter',
+          data: gridPoints,
+          symbolSize: 16,
+          itemStyle: {
+            borderWidth: 0.5,
+            borderColor: 'rgba(255,255,255,0.15)',
           },
         },
         {
